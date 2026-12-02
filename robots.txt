@@ -1,0 +1,3 @@
+# Demonstracao comercial SatoTech com dados ficticios: nao indexar.
+User-agent: *
+Disallow: /
