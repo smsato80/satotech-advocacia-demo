@@ -27,7 +27,7 @@ Nao usar a foto do WhatsApp nem gerar imagem ficticia. -->
   if(q && C.nomeCompleto){ var p = C.nomeCompleto.split(' '); q.innerHTML = p.slice(0,-1).join(' ') + '<br>' + p[p.length-1]; }
   if(C.cores){ var r = document.documentElement.style;
     r.setProperty('--ink', C.cores.tinta); r.setProperty('--dark', C.cores.verdeEscuro);
-    r.setProperty('--gold', C.cores.dourado); r.setProperty('--paper', C.cores.marfin); }
+    r.setProperty('--gold', C.cores.dourado); r.setProperty('--paper', C.cores.marfim); }
   if(C.seo){ document.title = C.seo.titulo;
     var d = document.querySelector('meta[name="description"]'); if(d) d.setAttribute('content', C.seo.descricao); }
   var list = document.getElementById('practiceList');
@@ -49,7 +49,8 @@ Nao usar a foto do WhatsApp nem gerar imagem ficticia. -->
   });
 })();
 </script><style>
-/* SatoTech FX Advocacia — bloco aditivo: nenhum conteudo alterado */
+/* SatoTech FX Advocacia v2 — bloco aditivo: nenhum conteudo alterado.
+   Reveal endurecido: observer + varreduras de salvaguarda (nenhum elemento fica fantasma). */
 .fx [data-fx]{opacity:0;transform:translateY(14px);transition:opacity .9s ease,transform .9s ease}
 .fx [data-fx].fx-in{opacity:1;transform:translateY(0)}
 .button{position:relative;overflow:hidden}
@@ -74,7 +75,29 @@ Nao usar a foto do WhatsApp nem gerar imagem ficticia. -->
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   root.classList.add('fx');
   function mark(el){ if(el&&!el.hasAttribute('data-fx')) el.setAttribute('data-fx',''); }
-  function show(el){ el.classList.add('fx-in'); }
+  function runCounter(scope){
+    if(reduce||!scope.querySelector) return;
+    var n=scope.querySelector('.number');
+    if(!n) return;
+    var target=parseInt(n.textContent,10);
+    if(isNaN(target)) return;
+    var final=n.textContent,t0=null,dur=900;
+    function frame(ts){
+      if(!t0)t0=ts;
+      var p=Math.min((ts-t0)/dur,1);
+      var eased=1-Math.pow(1-p,3);
+      var v=Math.round(eased*target);
+      n.textContent=(v<10?'0':'')+v;
+      if(p<1) requestAnimationFrame(frame); else n.textContent=final;
+    }
+    requestAnimationFrame(frame);
+  }
+  function show(el){
+    if(el.classList.contains('fx-in')) return;
+    if(el.__fxDelay) el.style.transitionDelay=el.__fxDelay+'ms';
+    el.classList.add('fx-in');
+    if(el.classList.contains('practice')) runCounter(el);
+  }
   var heroItems=[
     document.querySelector('.hero .tag'),
     document.querySelector('.hero h1'),
@@ -99,39 +122,37 @@ Nao usar a foto do WhatsApp nem gerar imagem ficticia. -->
   addAll('.contact-layout > div',140);
   addAll('.method',90);
   addAll('.assinatura > *',110);
-  function runCounter(scope){
-    if(reduce||!scope.querySelector) return;
-    var n=scope.querySelector('.number');
-    if(!n) return;
-    var target=parseInt(n.textContent,10);
-    if(isNaN(target)) return;
-    var final=n.textContent,t0=null,dur=900;
-    function frame(ts){
-      if(!t0)t0=ts;
-      var p=Math.min((ts-t0)/dur,1);
-      var eased=1-Math.pow(1-p,3);
-      var v=Math.round(eased*target);
-      n.textContent=(v<10?'0':'')+v;
-      if(p<1) requestAnimationFrame(frame); else n.textContent=final;
-    }
-    requestAnimationFrame(frame);
+  function inView(el,pad){
+    var r=el.getBoundingClientRect();
+    return r.height>0&&r.bottom>-(pad||0)&&r.top<window.innerHeight+(pad||0);
   }
-  if('IntersectionObserver' in window&&!reduce){
-    var io=new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if(en.isIntersecting){
-          var el=en.target;
-          if(el.__fxDelay) el.style.transitionDelay=el.__fxDelay+'ms';
-          show(el);
-          if(el.classList.contains('practice')) runCounter(el);
-          io.unobserve(el);
-        }
-      });
-    },{threshold:.15,rootMargin:'0px 0px -6% 0px'});
-    reveal.forEach(function(el){ io.observe(el); });
+  function sweep(pad){ reveal.forEach(function(el){ if(inView(el,pad)) show(el); }); }
+  if(reduce){
+    reveal.forEach(function(el){ el.classList.add('fx-in'); });
   }else{
-    reveal.forEach(show);
+    var io=null;
+    if('IntersectionObserver' in window){
+      io=new IntersectionObserver(function(entries){
+        entries.forEach(function(en){ if(en.isIntersecting){ show(en.target); io.unobserve(en.target); } });
+      },{threshold:0,rootMargin:'0px 0px -5% 0px'});
+      reveal.forEach(function(el){ io.observe(el); });
+    }else{
+      reveal.forEach(function(el){ el.classList.add('fx-in'); });
+    }
+    /* Salvaguardas: nada fica escondido.
+       1) elementos ja visiveis na carga; 2) varreduras por tempo perto da viewport;
+       3) varredura ao rolar (backup do observer); 4) rede final aos 7s mostrando tudo. */
+    requestAnimationFrame(function(){ sweep(0); });
+    window.addEventListener('load',function(){ sweep(0); });
+    setTimeout(function(){ sweep(200); },1800);
+    setTimeout(function(){ sweep(200); },4000);
+    var ticking=false;
+    window.addEventListener('scroll',function(){
+      if(!ticking){ ticking=true; requestAnimationFrame(function(){ sweep(150); ticking=false; }); }
+    },{passive:true});
+    setTimeout(function(){ reveal.forEach(function(el){ el.classList.add('fx-in'); }); if(io) io.disconnect(); },7000);
   }
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){ heroItems.forEach(show); }); });
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ heroItems.forEach(function(el){ el.classList.add('fx-in'); }); }); });
 })();
-</script></body></html>
+</script>
+</body></html>
